@@ -23,6 +23,7 @@ ASCII Vision is a Python desktop application built with **Tkinter** and **OpenCV
 
 - **Record Video:** Adding a fully functional feature to record the output video.
 - **Levels Slider:** Implementing a "levels" slider as an alternative or replacement to the current "threshold" slider for finer brightness control.
+- **Custom User Character Density:** Allowing users to input their own character density for a more custom look.
 
 ### Known Bugs
 
