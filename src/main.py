@@ -2,12 +2,12 @@
 Camera App that turns video into Ascii values.
 """
 
-import video
+import ascii_vision
 
 
 def main() -> None:
-    app = video.VideoApp()
-    app.run()
+    app = ascii_vision.App()
+    app.mainloop()
 
 
 if __name__ == "__main__":

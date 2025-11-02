@@ -1,49 +1,46 @@
 import numpy as np
 import cv2 as cv
 import tkinter as tk
-from typing import Union
 from numpy.typing import NDArray
 from PIL import Image, ImageTk
 
 
-class VideoApp:
+class VideoFrame(tk.Frame):
     def __init__(
         self,
-        source: Union[int, str] = 0,
-        screen_width: int = 1280,
-        screen_height: int = 720,
+        parent: tk.Widget,
+        is_ascii: tk.BooleanVar,
+        is_inverse: tk.BooleanVar,
+        is_mirror: tk.BooleanVar,
+        is_recording: tk.BooleanVar,
     ):
-        self.character_densities = [
-            "Ñ@#W$9876543210?!abc;:+=-,._          ",
-            "       .:-i|=+%O#@",
-            "ሀለሐመሠረሰቀበተኀነአከወዐዘየደገጠጰጸፀፈፐ",
-        ]
+        super().__init__(parent)
+        self.canvas = tk.Label(parent, bg="gray")
 
-        self.screen_width = screen_width
-        self.screen_height = screen_height
+        self.is_ascii = is_ascii
+        self.is_inverse = is_inverse
+        self.is_mirror = is_mirror
+        self.is_recording = is_recording
 
-        # initialize video data
-        self.source = 0
+        self.source = None
+        self.cap = None
+        self.video_writer = None
+        self.output_filename = "ascii_vision_output.avi"
+        self._latest_frame = None
+
+    def getCapture(self) -> cv.VideoCapture:
+        return self.cap
+
+    def set_video_source(self, source) -> None:
+        # Remove label background
+        self.canvas.config(bg=self.canvas.master.cget("bg"))
+
+        # if source is open video
+        self.source = source
         self.cap = cv.VideoCapture(source)
-        self.cap.set(cv.CAP_PROP_FRAME_WIDTH, self.screen_width)
-        self.cap.set(cv.CAP_PROP_FRAME_HEIGHT, self.screen_height)
         if not self.cap.isOpened():
             print("Cannot open camera")
             exit()
-
-        # initialize GUI
-        self.window = tk.Tk()
-        self.window.geometry(f"{self.screen_width}x{self.screen_height}")
-        self.window.title("Ascii Vision")
-        self.window.bind("WM_DELETE_WINDOW", self.quit)
-
-        self.label_widgets = tk.Label(self.window)
-        self.label_widgets.pack()
-
-        self.button = tk.Button(
-            self.window, text="Open Camera", command=self.open_camera
-        )
-        self.button.pack()
 
     def map_characters(self, point, max, character_length) -> int:
         return int(point / max * character_length - 1)
@@ -51,18 +48,19 @@ class VideoApp:
     def ascii_convert(
         self,
         frame: NDArray[np.uint8],
-        characters: str = "        .:░▒▓█",
-        inverse: bool = True,
+        characters: str = "Ñ@#W$9876543210?!abc;:+=-,._          ",
+        inverse: bool = False,
         char_width: int = 8,
         char_height: int = 12,
         font_size: float = 0.4,
         font: int = cv.FONT_HERSHEY_SIMPLEX,
     ) -> NDArray[np.uint8]:
+
         frame_height, frame_width = frame.shape[:2]
         inverse_value = 1 if inverse else -1
         new_frame = np.zeros((frame_height, frame_width), np.uint8)
 
-        # convert to gray scale
+        # Convert to gray scale
         frame = cv.resize(
             frame,
             (frame_width // char_width, frame_height // char_height),
@@ -72,15 +70,15 @@ class VideoApp:
 
         for col in range(frame.shape[0]):
             for row in range(frame.shape[1]):
-                # map the char index values to brightness values
+                # Map the char index values to brightness values
                 char_index = self.map_characters(frame[col, row], 255, len(characters))
                 ascii_char = characters[char_index * inverse_value]
 
-                # show ascii values
+                # Show ascii values
                 cv.putText(
                     new_frame,
                     ascii_char,
-                    org=(row * char_width + 12, col * char_height + 5),
+                    org=(row * char_width + 5, col * char_height + 12),
                     fontFace=font,
                     fontScale=font_size,
                     color=(255, 255, 255),
@@ -91,34 +89,85 @@ class VideoApp:
 
     def open_camera(self) -> None:
         # Capture frame-by-frame
-        ret, frame = self.cap.read()
+        ret, frame = self.getCapture().read()
 
         if not ret:
-            print("Can't receive frame (stream end?). Exiting ...")
-            self.quit()
+            print("Can't receive frame (stream end?). Closing ...")
 
-        # flip camera footage
-        if isinstance(self.source, int):
+            if self.is_recording.get():
+                self.stop_recording()
+
+            self.canvas.configure(image=[])
+            self.close()
+            return
+
+        # Maintain aspect ratio
+        label_w = self.canvas.winfo_width()
+        label_h = self.canvas.winfo_height()
+
+        # Only resize if size changed
+        if hasattr(self, "_last_size"):
+            if self._last_size == (label_w, label_h):
+                pass
+            else:
+                self._last_size = (label_w, label_h)
+        else:
+            self._last_size = (label_w, label_h)
+
+        if label_w > 0 and label_h > 0:
+            frame = self._resize_with_aspect_ratio(frame, (label_w, label_h))
+
+        # Flip camera footage
+        if isinstance(self.source, int) and self.is_mirror.get():
             frame = cv.flip(frame, 1)
 
-        # convert to frame
-        ascii_image = self.ascii_convert(
-            frame=frame, characters=self.character_densities[0]
-        )
-        pillow_image = Image.fromarray(ascii_image)
+        # Change to ascii
+        if self.is_ascii.get():
+            frame = self.ascii_convert(frame=frame, inverse=self.is_inverse.get())
+        else:
+            frame = cv.cvtColor(frame, cv.COLOR_BGR2RGB)
+
+        pillow_image = Image.fromarray(frame)
         photo_image = ImageTk.PhotoImage(image=pillow_image)
 
-        # update label
-        self.label_widgets.photo_image = photo_image
-        self.label_widgets.configure(image=photo_image)
+        # --- Recording Logic ---
+        if self.is_recording.get() and self.video_writer is not None:
+            self.video_writer.write(frame)
 
-        # update frame
-        self.label_widgets.after(5, self.open_camera)
+        # Update label
+        self.canvas.photo_image = photo_image
+        self.canvas.configure(image=photo_image)
+        self.update()
 
-    def run(self) -> None:
-        self.window.mainloop()
+    def stop_recording(self):
+        if self.video_writer:
+            self.video_writer.release()
+            self.video_writer = None
+            print(f"Recording stopped and file saved: {self.output_filename}")
 
-    def quit(self) -> None:
-        self.window.quit()
-        self.cap.release()
+        self.is_recording.set(False)
+
+    def update(self) -> None:
+        self.canvas.after(30, self.open_camera)
+
+    def close(self) -> None:
+        self.getCapture().release()
         cv.destroyAllWindows()
+
+    def _resize_with_aspect_ratio(self, frame, target_size) -> cv.resize:
+        target_w, target_h = target_size
+        h, w, _ = frame.shape
+
+        aspect_frame = w / h
+        aspect_target = target_w / target_h
+
+        if aspect_frame > aspect_target:
+            new_w = target_w
+            new_h = int(target_w / aspect_frame)
+        else:
+            new_h = target_h
+            new_w = int(target_h * aspect_frame)
+
+        resized = cv.resize(frame, (new_w, new_h))
+
+        return resized
