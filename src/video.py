@@ -148,7 +148,7 @@ class VideoFrame(tk.Frame):
         self.is_recording.set(False)
 
     def update(self) -> None:
-        self.canvas.after(30, self.open_camera)
+        self.canvas.after(15, self.open_camera)
 
     def close(self) -> None:
         self.getCapture().release()

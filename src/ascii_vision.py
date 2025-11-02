@@ -1,4 +1,5 @@
 import tkinter as tk
+from tkinter import filedialog
 import control
 import option
 import video
@@ -99,7 +100,29 @@ class App(tk.Tk):
         self.options_menu.toggle_button_options(True)
 
     def select_file(self) -> None:
-        self.options_menu.toggle_button_options(True)
+        # Define file types to filter in the dialog
+        filetypes = (
+            ("Video files", "*.mp4 *.avi *.mov *.mkv *.wmv"),
+            ("All files", "*.*"),
+        )
+
+        file_path = filedialog.askopenfilename(
+            title="Select a Video File",
+            initialdir="/",
+            filetypes=filetypes,
+        )
+
+        if file_path:
+            self.video_frame.set_video_source(file_path)
+
+            if (
+                self.video_frame.getCapture()
+                and self.video_frame.getCapture().isOpened()
+            ):
+                self.video_frame.update()
+                self.options_menu.toggle_button_options(True)
+            else:
+                self.options_menu.toggle_button_options(False)
 
     def close_video(self):
         self.video_frame.close()
