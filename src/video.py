@@ -2,7 +2,8 @@ import numpy as np
 import cv2 as cv
 import tkinter as tk
 from numpy.typing import NDArray
-from PIL import Image, ImageTk
+from PIL import Image, ImageTk, ImageDraw, ImageFont
+import os
 
 
 class VideoFrame(tk.Frame):
@@ -10,16 +11,75 @@ class VideoFrame(tk.Frame):
         super().__init__(parent)
         self.canvas = tk.Label(parent, bg="gray")
 
-        self.is_ascii = parent.is_ascii
-        self.is_inverse = parent.is_inverse
-        self.is_mirror = parent.is_mirror
-        self.is_recording = parent.is_recording
+        self.app_controller = parent
 
         self.source = None
         self.cap = None
         self.video_writer = None
         self.output_filename = "ascii_vision_output.avi"
         self._latest_frame = None
+
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        self.font_name = "NotoSansEthiopic-VariableFont_wdth,wght.ttf"
+        self._font_path = os.path.join(base_dir, "fonts", self.font_name)
+
+        self._current_font_size = self.font_size
+        self.font_face = ImageFont.load_default()
+        self.load_font_at_size(self._current_font_size)
+
+    # Helper properties to access controller state cleanly
+    @property
+    def is_ascii(self):
+        return self.app_controller.is_ascii.get()
+
+    @property
+    def is_inverse(self):
+        return self.app_controller.is_inverse.get()
+
+    @property
+    def is_mirror(self):
+        return self.app_controller.is_mirror.get()
+
+    @property
+    def is_recording(self):
+        return self.app_controller.is_recording
+
+    @property
+    def threshold_val(self):
+        return int(self.app_controller.threshold.get())
+
+    @property
+    def char_width(self):
+        return int(self.app_controller.char_width.get())
+
+    @property
+    def char_height(self):
+        return int(self.app_controller.char_height.get())
+
+    @property
+    def font_size(self):
+        return self.app_controller.font_size.get()
+
+    @property
+    def selected_density(self):
+        return self.app_controller.selected_character_density.get()
+
+    def load_font_at_size(self, size: int) -> None:
+        # Only attempt to load if a valid path was set
+        if self._font_path and os.path.exists(self._font_path):
+            try:
+                self.font_face = ImageFont.truetype(self._font_path, size=size)
+                self._current_font_size = size
+            except IOError:
+                print(
+                    f"Error: Could not load {self.font_name} from {self._font_path}. Using default system font."
+                )
+                self.font_face = ImageFont.load_default()
+        else:
+            print(
+                f"Error: {self.font_name} file not found at expected path: {self._font_path}. Using default system font."
+            )
+            self.font_face = ImageFont.load_default()
 
     def getCapture(self) -> cv.VideoCapture:
         return self.cap
@@ -45,8 +105,8 @@ class VideoFrame(tk.Frame):
         inverse: bool = False,
         char_width: int = 8,
         char_height: int = 12,
-        font_size: float = 0.4,
-        font: int = cv.FONT_HERSHEY_SIMPLEX,
+        font_size: float = 10,
+        threshold: int = 128,
     ) -> NDArray[np.uint8]:
 
         frame_height, frame_width = frame.shape[:2]
@@ -61,22 +121,25 @@ class VideoFrame(tk.Frame):
         )
         frame = cv.cvtColor(frame, cv.COLOR_BGR2GRAY)
 
+        _, frame = cv.threshold(frame, threshold, None, cv.THRESH_TOZERO_INV)
+
+        # Create a blank white image (255) for the ASCII output
+        new_frame = Image.new("L", (frame_width, frame_height), color=0)
+        draw = ImageDraw.Draw(new_frame)
+
+        if font_size != self._current_font_size:
+            self.load_font_at_size(font_size)
+
         for col in range(frame.shape[0]):
             for row in range(frame.shape[1]):
                 # Map the char index values to brightness values
                 char_index = self.map_characters(frame[col, row], 255, len(characters))
                 ascii_char = characters[char_index * inverse_value]
 
-                # Show ascii values
-                cv.putText(
-                    new_frame,
-                    ascii_char,
-                    org=(row * char_width + 5, col * char_height + 12),
-                    fontFace=font,
-                    fontScale=font_size,
-                    color=(255, 255, 255),
-                    thickness=1,
-                )
+                x = row * char_width
+                y = col * char_height
+
+                draw.text((x, y), ascii_char, fill=255, font=self.font_face)
 
         return new_frame
 
@@ -87,7 +150,7 @@ class VideoFrame(tk.Frame):
         if not ret:
             print("Can't receive frame (stream end?). Closing ...")
 
-            if self.is_recording.get():
+            if self.is_recording:
                 self.stop_recording()
 
             self.canvas.configure(image=[])
@@ -111,20 +174,28 @@ class VideoFrame(tk.Frame):
             frame = self._resize_with_aspect_ratio(frame, (label_w, label_h))
 
         # Flip camera footage
-        if isinstance(self.source, int) and self.is_mirror.get():
+        if isinstance(self.source, int) and self.is_mirror:
             frame = cv.flip(frame, 1)
 
         # Change to ascii
-        if self.is_ascii.get():
-            frame = self.ascii_convert(frame=frame, inverse=self.is_inverse.get())
+        if self.is_ascii:
+            frame = self.ascii_convert(
+                frame=frame,
+                characters=self.selected_density,
+                inverse=self.is_inverse,
+                char_width=self.char_width,
+                char_height=self.char_height,
+                font_size=self.font_size,
+                threshold=self.threshold_val,
+            )
         else:
             frame = cv.cvtColor(frame, cv.COLOR_BGR2RGB)
+            frame = Image.fromarray(frame)
 
-        pillow_image = Image.fromarray(frame)
-        photo_image = ImageTk.PhotoImage(image=pillow_image)
+        photo_image = ImageTk.PhotoImage(image=frame)
 
         # --- Recording Logic ---
-        if self.is_recording.get() and self.video_writer is not None:
+        if self.is_recording and self.video_writer is not None:
             self.video_writer.write(frame)
 
         # Update label

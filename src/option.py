@@ -5,11 +5,13 @@ class OptionsMenu(tk.Frame):
     def __init__(self, parent: tk.Widget):
         super().__init__(parent)
 
-        self.open_camera_command = parent.open_camera
-        self.select_file_command = parent.select_file
-        self.close_command = parent.close_video
-        self.is_recording = parent.is_recording
-        self.record_command = parent.toggle_recording
+        self.app = parent
+
+        self.open_camera_command = self.app.open_camera
+        self.select_file_command = self.app.select_file
+        self.close_command = self.app.close_video
+        self.is_recording = self.app.is_recording
+        self.record_command = self.app.toggle_recording
 
         self._create_widgets()
         self._setup_layout()

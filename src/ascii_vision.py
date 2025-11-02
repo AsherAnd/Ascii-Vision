@@ -30,13 +30,21 @@ class App(tk.Tk):
         self.character_densities = [
             "Ñ@#W$9876543210?!abc;:+=-,._          ",
             "       .:-i|=+%O#@",
-            "ሀለሐመሠረሰቀበተኀነአከወዐዘየደገጠጰጸፀፈፐ",
+            "ሀለሐመሠረሰቀበተኀነአከወዐዘየደገጠጰጸፀፈፐ             ",
             "        .:░▒▓█",
         ]
+        self.selected_character_density = tk.StringVar(
+            value=self.character_densities[0]
+        )
         self.is_ascii = tk.BooleanVar(value=True)
         self.is_inverse = tk.BooleanVar(value=False)
         self.is_mirror = tk.BooleanVar(value=True)
         self.is_recording = tk.BooleanVar(value=False)
+
+        self.threshold = tk.DoubleVar(value=128.0)
+        self.char_width = tk.DoubleVar(value=8.0)
+        self.char_height = tk.DoubleVar(value=12.0)
+        self.font_size = tk.DoubleVar(value=10)
 
         # Initialize the video frame (middle section)
         self.video_frame = video.VideoFrame(self)

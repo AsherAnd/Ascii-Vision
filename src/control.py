@@ -7,11 +7,17 @@ class ControlPanel(tk.Frame):
         parent: tk.Widget,
     ):
         super().__init__(parent)
+        self.app = parent
 
-        self.is_ascii = parent.is_ascii
-        self.is_inverse = parent.is_inverse
-        self.is_mirror = parent.is_mirror
-        self.toggle_command = parent.toggle_button
+        self.is_ascii = self.app.is_ascii
+        self.is_inverse = self.app.is_inverse
+        self.is_mirror = self.app.is_mirror
+        self.threshold = self.app.threshold
+        self.char_width = self.app.char_width
+        self.char_height = self.app.char_height
+        self.font_size = self.app.font_size
+        self.selected_density = self.app.selected_character_density
+        self.toggle_command = self.app.toggle_button
 
         self._create_widgets()
         self._setup_layout()
@@ -22,6 +28,7 @@ class ControlPanel(tk.Frame):
             self, text="ASCII Controls", font=("Inter", 12, "bold")
         )
 
+        # Ascii Effect
         self.ascii_check = tk.Checkbutton(
             self,
             text="Ascii Effect",
@@ -29,15 +36,15 @@ class ControlPanel(tk.Frame):
             command=lambda: self.toggle_command(self.is_ascii),
         )
 
-        # 2. Inverse Checkbox (toggles immediately)
+        # Inverse Checkbox
         self.inverse_check = tk.Checkbutton(
             self,
-            text="Inverse Brightness",
+            text="Invert Ascii",
             variable=self.is_inverse,
             command=lambda: self.toggle_command(self.is_inverse),
         )
 
-        # 3. Mirror Checkbox (toggles immediately)
+        # Mirror Checkbox
         self.mirror_check = tk.Checkbutton(
             self,
             text="Mirror Video Feed",
@@ -45,48 +52,107 @@ class ControlPanel(tk.Frame):
             command=lambda: self.toggle_command(self.is_mirror),
         )
 
-        # 4. Character Density Dropdown (tk.OptionMenu)
-        self.density_label: tk.Label = tk.Label(self, text="Character Map:")
+        # Threshold Slider
+        self.threshold_label = tk.Label(self, text="Grayscale Threshold (0-255)")
+        self.threshold_slider = tk.Scale(
+            self,
+            variable=self.threshold,
+            from_=0,
+            to=255,
+            orient=tk.HORIZONTAL,
+            length=250,
+            command=lambda val: self.toggle_command(self.threshold),
+            relief=tk.FLAT,
+        )
 
-        # tk.OptionMenu requires a list of options and the variable to hold the selection.
-        # It calls a trace function when the variable is changed.
+        # Font Size Slider
+        self.font_size_label = tk.Label(self, text="Font Size (10-48)")
+        self.font_size_slider = tk.Scale(
+            self,
+            variable=self.font_size,
+            from_=10,
+            to=48,
+            resolution=2,
+            orient=tk.HORIZONTAL,
+            length=250,
+            command=lambda val: self.toggle_command(self.font_size),
+            relief=tk.FLAT,
+        )
+
+        # Character Width Slider
+        self.char_width_label = tk.Label(self, text="Char Width (4-16 px)")
+        self.char_width_slider = tk.Scale(
+            self,
+            variable=self.char_width,
+            from_=4,
+            to=16,
+            orient=tk.HORIZONTAL,
+            length=250,
+            command=lambda val: self.toggle_command(self.char_width),
+            relief=tk.FLAT,
+        )
+
+        # Character Height Slider
+        self.char_height_label = tk.Label(self, text="Char Height (6-24 px)")
+        self.char_height_slider = tk.Scale(
+            self,
+            variable=self.char_height,
+            from_=6,
+            to=24,
+            orient=tk.HORIZONTAL,
+            length=250,
+            command=lambda val: self.toggle_command(self.char_height),
+            relief=tk.FLAT,
+        )
+
+        # Character Density Dropdown
+        self.density_label = tk.Label(self, text="Character Map:")
         self.character_dropdown: tk.OptionMenu = tk.OptionMenu(
             self,
-            "self.character_var",
-            *"self.density_options",  # Unpack the list of options
+            self.selected_density,
+            *self.app.character_densities,
         )
-        # Set background/relief for better visibility, as standard tk widgets are plain
-        self.character_dropdown.config(relief=tk.RAISED, bg="lightgray")
-
-        # We need to explicitly bind a trace to the variable to detect selection changes
-        # self.character_var.trace_add("write", lambda *args: self.apply_changes())
-
-        # Bind the selection event to apply changes immediately
-        self.character_dropdown.bind(
-            "<<ComboboxSelected>>", lambda e: self.apply_changes()
+        self.character_dropdown.config(
+            relief=tk.RIDGE, bg="white", activebackground="lightgray"
         )
 
     def _setup_layout(self) -> None:
-        """Sets up the pack layout for the vertical control panel."""
-        # Configure column 0 to allow widgets (like Checkbuttons and Dropdown) to fill horizontally
         self.grid_columnconfigure(0, weight=1)
+        row = 0
+        self.title_label.grid(row=row, column=0, pady=(0, 10), sticky="ew")
+        row += 1
 
-        # Row 0: Title
-        self.title_label.grid(row=0, column=0, pady=(0, 10), sticky="ew")
+        # Checkboxes
+        self.ascii_check.grid(row=row, column=0, pady=5, sticky="w")
+        row += 1
+        self.inverse_check.grid(row=row, column=0, pady=5, sticky="w")
+        row += 1
+        self.mirror_check.grid(row=row, column=0, pady=5, sticky="w")
+        row += 1
 
-        self.ascii_check.grid(row=1, column=0, pady=5, sticky="w")
+        # Sliders
+        self.threshold_label.grid(row=row, column=0, sticky="w")
+        row += 1
+        self.threshold_slider.grid(row=row, column=0, sticky="ew")
+        row += 1
 
-        # Row 1: Inverse Checkbox
-        self.inverse_check.grid(row=2, column=0, pady=5, sticky="w")
+        self.font_size_label.grid(row=row, column=0, sticky="w")
+        row += 1
+        self.font_size_slider.grid(row=row, column=0, sticky="ew")
+        row += 1
 
-        # Row 2: Mirror Checkbox
-        self.mirror_check.grid(row=3, column=0, pady=5, sticky="w")
+        self.char_width_label.grid(row=row, column=0, sticky="w")
+        row += 1
+        self.char_width_slider.grid(row=row, column=0, sticky="ew")
+        row += 1
 
-        # Row 3: Density Label (with a top margin for separation)
-        self.density_label.grid(row=4, column=0, pady=(15, 5), sticky="w")
+        self.char_height_label.grid(row=row, column=0, sticky="w")
+        row += 1
+        self.char_height_slider.grid(row=row, column=0, sticky="ew")
+        row += 1
 
-        # Row 4: Character Dropdown (fills the available width)
-        self.character_dropdown.grid(row=5, column=0, pady=(0, 10), sticky="ew")
-
-    def apply_changes(self) -> None:
-        pass
+        # Drop down
+        self.density_label.grid(row=row, column=0, pady=(10, 0), sticky="w")
+        row += 1
+        self.character_dropdown.grid(row=row, column=0, pady=(0, 10), sticky="ew")
+        row += 1
