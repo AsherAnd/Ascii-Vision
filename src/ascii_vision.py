@@ -39,28 +39,13 @@ class App(tk.Tk):
         self.is_recording = tk.BooleanVar(value=False)
 
         # Initialize the video frame (middle section)
-        self.video_frame = video.VideoFrame(
-            self,
-            is_ascii=self.is_ascii,
-            is_inverse=self.is_inverse,
-            is_mirror=self.is_mirror,
-            is_recording=self.is_recording,
-        )
+        self.video_frame = video.VideoFrame(self)
 
         # Initialize options buttons (bottom section)
-        self.options_menu = option.OptionsMenu(
-            self,
-            open_camera_command=self.open_camera,
-            select_file_command=self.select_file,
-            close_command=self.close_video,
-            is_recording=self.is_recording,
-            record_command=self.toggle_recording,
-        )
+        self.options_menu = option.OptionsMenu(self)
 
         # Initialize control menu (top-right corner)
-        self.control_panel = control.ControlPanel(
-            self, self.is_ascii, self.is_inverse, self.is_mirror, self.toggle_button
-        )
+        self.control_panel = control.ControlPanel(self)
 
         self._setup_layout()
 

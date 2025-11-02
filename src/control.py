@@ -5,17 +5,13 @@ class ControlPanel(tk.Frame):
     def __init__(
         self,
         parent: tk.Widget,
-        is_ascii: tk.BooleanVar,
-        is_inverse: tk.BooleanVar,
-        is_mirror: tk.BooleanVar,
-        toggle_command,
     ):
         super().__init__(parent)
 
-        self.is_ascii = is_ascii
-        self.is_inverse = is_inverse
-        self.is_mirror = is_mirror
-        self.toggle_command = toggle_command
+        self.is_ascii = parent.is_ascii
+        self.is_inverse = parent.is_inverse
+        self.is_mirror = parent.is_mirror
+        self.toggle_command = parent.toggle_button
 
         self._create_widgets()
         self._setup_layout()

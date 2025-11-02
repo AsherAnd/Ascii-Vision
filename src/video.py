@@ -6,21 +6,14 @@ from PIL import Image, ImageTk
 
 
 class VideoFrame(tk.Frame):
-    def __init__(
-        self,
-        parent: tk.Widget,
-        is_ascii: tk.BooleanVar,
-        is_inverse: tk.BooleanVar,
-        is_mirror: tk.BooleanVar,
-        is_recording: tk.BooleanVar,
-    ):
+    def __init__(self, parent: tk.Widget):
         super().__init__(parent)
         self.canvas = tk.Label(parent, bg="gray")
 
-        self.is_ascii = is_ascii
-        self.is_inverse = is_inverse
-        self.is_mirror = is_mirror
-        self.is_recording = is_recording
+        self.is_ascii = parent.is_ascii
+        self.is_inverse = parent.is_inverse
+        self.is_mirror = parent.is_mirror
+        self.is_recording = parent.is_recording
 
         self.source = None
         self.cap = None

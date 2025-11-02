@@ -2,22 +2,14 @@ import tkinter as tk
 
 
 class OptionsMenu(tk.Frame):
-    def __init__(
-        self,
-        parent: tk.Widget,
-        open_camera_command,
-        select_file_command,
-        close_command,
-        is_recording: tk.BooleanVar,
-        record_command,
-    ):
+    def __init__(self, parent: tk.Widget):
         super().__init__(parent)
 
-        self.open_camera_command = open_camera_command
-        self.select_file_command = select_file_command
-        self.close_command = close_command
-        self.is_recording = is_recording
-        self.record_command = record_command
+        self.open_camera_command = parent.open_camera
+        self.select_file_command = parent.select_file
+        self.close_command = parent.close_video
+        self.is_recording = parent.is_recording
+        self.record_command = parent.toggle_recording
 
         self._create_widgets()
         self._setup_layout()
